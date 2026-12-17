@@ -1,0 +1,20 @@
+{
+  "name": "schadensgutachten",
+  "version": "1.0.0",
+  "description": "Kfz-Schadensschätzung per Foto mit Claude (Android über Capacitor)",
+  "private": true,
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

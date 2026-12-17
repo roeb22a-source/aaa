@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<title>Schadensschätzer</title>
+<style>
+  :root { --bg:#f3f4f6; --card:#fff; --text:#111827; --muted:#6b7280; --pri:#1d4ed8; --pri2:#1e40af; --line:#e5e7eb; --warn:#b45309; --warnbg:#fef3c7; --err:#b91c1c; --errbg:#fee2e2; --ok:#047857; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --line:#334155; --warnbg:#422006; --warn:#fbbf24; --errbg:#450a0a; --err:#fca5a5; --ok:#34d399; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { background:var(--pri); color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:19px; margin:0; }
+  header button { background:transparent; border:1px solid rgba(255,255,255,.5); color:#fff; padding:6px 10px; border-radius:8px; font-size:14px; }
+  main { max-width:720px; margin:0 auto; padding:12px; }
+  .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .card h2 { font-size:17px; margin:0 0 10px; }
+  label { display:block; font-size:14px; color:var(--muted); margin:10px 0 4px; }
+  input, select, textarea { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font:inherit; background:var(--card); color:var(--text); }
+  textarea { min-height:70px; resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:12px 14px; border-radius:10px; border:0; background:var(--pri); color:#fff; font:600 16px system-ui,sans-serif; width:100%; cursor:pointer; }
+  .btn:active { background:var(--pri2); }
+  .btn.sec { background:transparent; color:var(--pri); border:1px solid var(--pri); }
+  .btn:disabled { opacity:.5; }
+  .btns { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .thumbs { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; margin-top:10px; }
+  .thumb { position:relative; aspect-ratio:1; border-radius:8px; overflow:hidden; background:#000; }
+  .thumb img { width:100%; height:100%; object-fit:cover; }
+  .thumb button { position:absolute; top:4px; right:4px; width:28px; height:28px; border-radius:50%; border:0; background:rgba(0,0,0,.65); color:#fff; font-size:16px; }
+  .hint { font-size:14px; color:var(--muted); margin:6px 0 0; }
+  .msg { padding:10px 12px; border-radius:8px; font-size:15px; margin-top:10px; }
+  .msg.warn { background:var(--warnbg); color:var(--warn); }
+  .msg.err { background:var(--errbg); color:var(--err); }
+  .hidden { display:none !important; }
+  .spinner { width:22px; height:22px; border:3px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .total { text-align:center; padding:6px 0 2px; }
+  .total .big { font-size:30px; font-weight:700; }
+  .total .sub { color:var(--muted); font-size:14px; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:99px; font-size:13px; font-weight:600; background:var(--line); }
+  .badge.hoch { background:#d1fae5; color:#065f46; } .badge.mittel { background:#fef3c7; color:#92400e; } .badge.niedrig { background:#fee2e2; color:#991b1b; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td.num, th.num { text-align:right; white-space:nowrap; }
+  .pos small { color:var(--muted); display:block; }
+  ul { margin:6px 0 0; padding-left:20px; }
+  .sum td { font-weight:600; border-bottom:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Schadensschätzer</h1>
+  <button id="btnSettings" type="button">Einstellungen</button>
+</header>
+<main>
+  <!-- Einstellungen -->
+  <section id="settings" class="card hidden">
+    <h2>Einstellungen</h2>
+    <label for="sKey">Anthropic-Schlüssel</label>
+    <input id="sKey" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <p class="hint">Bleibt nur auf diesem Gerät. Schlüssel gibt es in der Anthropic Console (console.anthropic.com, Menü "API Keys"). Eine Schätzung kostet meist 5 bis 20 Cent.</p>
+    <div class="row">
+      <div><label for="sMech">Stundensatz Mechanik/Karosserie (€ netto)</label><input id="sMech" type="number" min="0" step="1"></div>
+      <div><label for="sLack">Stundensatz Lackierung (€ netto)</label><input id="sLack" type="number" min="0" step="1"></div>
+    </div>
+    <label for="sModel">Modell</label>
+    <input id="sModel" type="text">
+    <div class="btns" style="margin-top:12px">
+      <button id="btnSaveSettings" class="btn" type="button">Speichern</button>
+      <button id="btnCloseSettings" class="btn sec" type="button">Schließen</button>
+    </div>
+  </section>
+
+  <!-- Eingabe -->
+  <section id="input">
+    <div class="card">
+      <h2>1. Fotos vom Schaden</h2>
+      <p class="hint" style="margin-top:0">Am besten: 1 Foto vom ganzen Auto (schräg, Schaden sichtbar), 2 bis 4 Nahaufnahmen aus ca. 1 m, bei Tageslicht. Höchstens 8 Fotos.</p>
+      <div class="btns" style="margin-top:10px">
+        <button id="btnCam" class="btn" type="button">Foto aufnehmen</button>
+        <button id="btnGal" class="btn sec" type="button">Aus Galerie</button>
+      </div>
+      <input id="fileCam" type="file" accept="image/*" capture="environment" class="hidden">
+      <input id="fileGal" type="file" accept="image/*" multiple class="hidden">
+      <div id="thumbs" class="thumbs"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Fahrzeug</h2>
+      <div class="row">
+        <div><label for="fMarke">Marke</label><input id="fMarke" placeholder="z. B. VW"></div>
+        <div><label for="fModell">Modell</label><input id="fModell" placeholder="z. B. Golf 8"></div>
+      </div>
+      <div class="row">
+        <div><label for="fJahr">Baujahr</label><input id="fJahr" type="number" inputmode="numeric" placeholder="z. B. 2021"></div>
+        <div><label for="fKm">Kilometerstand</label><input id="fKm" type="number" inputmode="numeric" placeholder="optional"></div>
+      </div>
+      <div class="row">
+        <div><label for="fFarbe">Lack</label>
+          <select id="fFarbe"><option value="unbekannt">weiß nicht</option><option>Uni</option><option>Metallic</option><option>Perleffekt/Dreischicht</option></select></div>
+        <div><label for="fWerkstatt">Werkstatt</label>
+          <select id="fWerkstatt"><option value="marke">Markenwerkstatt</option><option value="frei">Freie Werkstatt</option></select></div>
+      </div>
+      <label for="fText">Was ist passiert? (optional)</label>
+      <textarea id="fText" placeholder="z. B. Auffahrunfall hinten, ca. 30 km/h, Kofferraum schließt nicht mehr"></textarea>
+    </div>
+
+    <button id="btnRun" class="btn" type="button" disabled>Schaden schätzen</button>
+    <div id="inputMsg"></div>
+  </section>
+
+  <!-- Ergebnis -->
+  <section id="result" class="hidden">
+    <div class="card">
+      <div class="total">
+        <div class="sub">Geschätzte Reparaturkosten (brutto, inkl. 19 % MwSt.)</div>
+        <div class="big" id="rRange"></div>
+        <div class="sub" id="rNetto"></div>
+        <div style="margin-top:6px">Sicherheit der Schätzung: <span id="rSicher" class="badge"></span></div>
+      </div>
+      <p id="rFahrzeug" class="hint" style="text-align:center"></p>
+      <p id="rSumm"></p>
+      <div id="rTotal" class="msg warn hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2>Positionen</h2>
+      <table>
+        <thead><tr><th>Bauteil / Maßnahme</th><th class="num">Kosten netto</th></tr></thead>
+        <tbody id="rPos"></tbody>
+      </table>
+      <p class="hint" id="rSaetze"></p>
+    </div>
+
+    <div class="card" id="rVersteckt">
+      <h2>Mögliche versteckte Schäden</h2>
+      <ul id="rVerstecktList"></ul>
+    </div>
+
+    <div class="card" id="rHinweise">
+      <h2>Hinweise</h2>
+      <ul id="rHinweiseList"></ul>
+    </div>
+
+    <div class="msg warn">Das ist eine KI-Schätzung nach Fotos, kein Gutachten. Für die Versicherung brauchst du einen Kfz-Sachverständigen (bei fremdverschuldetem Unfall zahlt meist die gegnerische Versicherung das Gutachten) oder einen Kostenvoranschlag einer Werkstatt.</div>
+
+    <div class="btns" style="margin-top:12px">
+      <button id="btnCopy" class="btn sec" type="button">Bericht kopieren</button>
+      <button id="btnNew" class="btn" type="button">Neue Schätzung</button>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const SET_KEY = 'schadensschaetzer-einstellungen-v1';
+const MAX_FOTOS = 8;
+const AI_EDGE = 1568;
+const DEFAULT_MODEL = 'claude-opus-5-5';
+const MWST = 0.19;
+// Spanne um die Punktschätzung je nach Sicherheit der KI
+const SPANNE = { hoch: [0.9, 1.15], mittel: [0.85, 1.3], niedrig: [0.75, 1.6] };
+
+const $ = (id) => document.getElementById(id);
+const eur = (n) => Math.round(n).toLocaleString('de-DE') + ' €';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
+
+let settings = { apiKey: '', model: DEFAULT_MODEL, satzMech: 0, satzLack: 0 };
+let fotos = []; // { data: base64, url: objectURL }
+let letztesErgebnis = null;
+
+const SAETZE = { marke: { mech: 175, lack: 190 }, frei: { mech: 120, lack: 135 } };
+
+function loadSettings() {
+  try { const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); if (s) settings = { ...settings, ...s }; } catch { /* ignorieren */ }
+}
+function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch { /* ignorieren */ } }
+function saetze() {
+  const d = SAETZE[$('fWerkstatt').value] || SAETZE.marke;
+  return { mech: settings.satzMech || d.mech, lack: settings.satzLack || d.lack };
+}
+
+// ---------- Einstellungen ----------
+function openSettings() {
+  $('sKey').value = settings.apiKey; $('sModel').value = settings.model || DEFAULT_MODEL;
+  $('sMech').value = settings.satzMech || ''; $('sLack').value = settings.satzLack || '';
+  $('sMech').placeholder = 'automatisch'; $('sLack').placeholder = 'automatisch';
+  $('settings').classList.remove('hidden'); window.scrollTo(0, 0);
+}
+$('btnSettings').onclick = openSettings;
+$('btnCloseSettings').onclick = () => $('settings').classList.add('hidden');
+$('btnSaveSettings').onclick = () => {
+  settings.apiKey = $('sKey').value.trim();
+  settings.model = $('sModel').value.trim() || DEFAULT_MODEL;
+  settings.satzMech = num($('sMech').value); settings.satzLack = num($('sLack').value);
+  saveSettings(); $('settings').classList.add('hidden'); updateRunBtn();
+};
+
+// ---------- Fotos ----------
+$('btnCam').onclick = () => $('fileCam').click();
+$('btnGal').onclick = () => $('fileGal').click();
+$('fileCam').onchange = (e) => addFiles(e.target.files);
+$('fileGal').onchange = (e) => addFiles(e.target.files);
+
+async function addFiles(list) {
+  for (const f of Array.from(list || [])) {
+    if (fotos.length >= MAX_FOTOS) { showMsg('inputMsg', 'warn', `Höchstens ${MAX_FOTOS} Fotos.`); break; }
+    try { fotos.push(await shrink(f)); } catch { showMsg('inputMsg', 'err', `Das Foto "${f.name}" konnte nicht gelesen werden.`); }
+  }
+  $('fileCam').value = ''; $('fileGal').value = '';
+  renderThumbs(); updateRunBtn();
+}
+/** Verkleinert auf max. AI_EDGE px Kante, JPEG; dreht nach EXIF (createImageBitmap). */
+async function shrink(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const f = Math.min(1, AI_EDGE / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * f); c.height = Math.round(bmp.height * f);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.();
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+  const data = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+  return { data, url: URL.createObjectURL(blob) };
+}
+function renderThumbs() {
+  $('thumbs').innerHTML = fotos.map((f, i) => `<div class="thumb"><img src="${f.url}" alt="Foto ${i + 1}"><button type="button" data-i="${i}" aria-label="Entfernen">×</button></div>`).join('');
+  $('thumbs').querySelectorAll('button').forEach((b) => b.onclick = () => { URL.revokeObjectURL(fotos[b.dataset.i].url); fotos.splice(Number(b.dataset.i), 1); renderThumbs(); updateRunBtn(); });
+}
+function updateRunBtn() { $('btnRun').disabled = fotos.length === 0; }
+function showMsg(id, typ, text) { $(id).innerHTML = text ? `<div class="msg ${typ}">${esc(text)}</div>` : ''; }
+
+// ---------- Claude ----------
+const SYSTEM = `Du bist ein erfahrener Kfz-Sachverständiger und Karosseriebauer-Meister in Deutschland. Du schätzt Unfallschäden anhand von Fotos so, wie es ein Gutachter mit DAT/Audatex-Kalkulation tun würde.
+Vorgehen:
+1. Erkenne Fahrzeug, Perspektive und alle sichtbaren Schäden auf den Fotos.
+2. Lege für jedes betroffene Bauteil eine Position an: Schaden, Maßnahme, Ersatzteilpreis (Originalteil, UVP netto in Euro, 0 wenn kein Teil nötig), Arbeitszeit Mechanik/Karosserie in Stunden (inkl. Aus-/Einbau, Richten, Anbauteile umsetzen), Lackierzeit in Stunden (inkl. Vorbereitung, Beilackieren angrenzender Teile bei Metallic/Perleffekt) und Lackmaterial in Euro netto.
+3. Prüfe mit der Websuche bei teuren Teilen (z. B. Scheinwerfer, Stoßfänger, Sensoren, Kühler) aktuelle deutsche Ersatzteilpreise für genau dieses Modell. Erfinde keine Quellen.
+4. Typische Zusatzpositionen nicht vergessen, wenn sie nötig sind: Kalibrierung von Fahrerassistenzsystemen (Radar, Kamera, Parksensoren), Achsvermessung, Klimaanlage befüllen, Kleinteile/Clips, Hohlraumkonservierung.
+Regeln:
+- Schätze realistisch, eher konservativ (nicht zu niedrig). Rechne mit Originalteilen.
+- Nur Schäden, die auf den Fotos erkennbar oder aus der Beschreibung sehr wahrscheinlich sind. Was man nur vermuten kann (z. B. Querträger, Halter, Sensoren hinter dem Stoßfänger), gehört in "versteckte_schaeden", nicht in die Positionen.
+- "sicherheit": "hoch" nur bei klaren, nahen Fotos und bekanntem Fahrzeug; "niedrig" bei unscharfen/wenigen Fotos oder Verdacht auf Strukturschäden.
+- "totalschaden_hinweis": kurz, ob bei Alter/Zustand ein wirtschaftlicher Totalschaden möglich ist (Reparaturkosten nahe Wiederbeschaffungswert), sonst leerer Text.
+- Wenn auf den Fotos kein Fahrzeugschaden zu sehen ist, liefere keine Positionen und erkläre es in "zusammenfassung".
+- Alle Texte auf Deutsch, kurz und verständlich für Laien. Antworte ausschließlich mit dem JSON-Objekt.`;
+
+const POS_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['bauteil', 'schaden', 'massnahme', 'teile_eur', 'arbeit_std', 'lack_std', 'lackmaterial_eur', 'bemerkung'],
+  properties: {
+    bauteil: { type: 'string' }, schaden: { type: 'string' },
+    massnahme: { type: 'string', enum: ['Erneuern', 'Instandsetzen', 'Lackieren', 'Smart-Repair', 'Prüfen/Kalibrieren', 'Vermessen'] },
+    teile_eur: { type: 'number' }, arbeit_std: { type: 'number' }, lack_std: { type: 'number' }, lackmaterial_eur: { type: 'number' },
+    bemerkung: { type: 'string' },
+  },
+};
+const SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['fahrzeug', 'zusammenfassung', 'positionen', 'versteckte_schaeden', 'totalschaden_hinweis', 'sicherheit', 'hinweise'],
+  properties: {
+    fahrzeug: { type: 'string' }, zusammenfassung: { type: 'string' },
+    positionen: { type: 'array', items: POS_SCHEMA },
+    versteckte_schaeden: { type: 'array', items: { type: 'string' } },
+    totalschaden_hinweis: { type: 'string' },
+    sicherheit: { type: 'string', enum: ['niedrig', 'mittel', 'hoch'] },
+    hinweise: { type: 'array', items: { type: 'string' } },
+  },
+};
+const WEB_SEARCH_TOOL = { type: 'web_search_20260318', name: 'web_search', max_uses: 5, user_location: { type: 'approximate', country: 'DE', timezone: 'Europe/Berlin' } };
+
+class UiError extends Error {}
+function apiFehler(status, data) {
+  const m = String(data?.error?.message || '');
+  if (status === 401) return new UiError('Der Anthropic-Schlüssel wurde abgelehnt. Bitte in den Einstellungen prüfen.');
+  if (status === 403) return new UiError('Dein Anthropic-Konto darf dieses Modell nicht nutzen. Bitte in den Einstellungen ein anderes Modell eintragen.');
+  if (status === 404) return new UiError(`Das Modell "${settings.model}" gibt es nicht. Bitte in den Einstellungen prüfen.`);
+  if (status === 413) return new UiError('Die Fotos sind zu groß. Bitte weniger Fotos nehmen.');
+  if (status === 429) return new UiError('Zu viele Anfragen. Bitte eine Minute warten.');
+  if (status >= 500) return new UiError('Anthropic ist gerade überlastet. Bitte in ein paar Minuten erneut versuchen.');
+  if (status === 400 && /credit|balance/i.test(m)) return new UiError('Bei Anthropic ist kein Guthaben mehr vorhanden (console.anthropic.com).');
+  return new UiError(`KI-Fehler (${status}): ${m.slice(0, 200)}`);
+}
+
+async function callClaude(content) {
+  const messages = [{ role: 'user', content }];
+  let useFallback = true, useFormat = true, pauses = 0;
+  for (let versuch = 0; versuch < 8; versuch++) {
+    const body = {
+      model: settings.model || DEFAULT_MODEL, max_tokens: 16000, system: SYSTEM, messages,
+      tools: [WEB_SEARCH_TOOL], output_config: { effort: 'high' },
+    };
+    if (useFormat) body.output_config.format = { type: 'json_schema', schema: SCHEMA };
+    if (useFallback) body.fallbacks = 'default';
+    const headers = { 'content-type': 'application/json', 'x-api-key': settings.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' };
+    if (useFallback) headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 300000);
+    let res;
+    try {
+      res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body), signal: ctrl.signal });
+    } catch (e) {
+      throw new UiError(e?.name === 'AbortError' ? 'Die KI hat nach 5 Minuten nicht geantwortet. Bitte erneut versuchen.' : 'Keine Verbindung zu Anthropic. Bitte Internet prüfen.');
+    } finally { clearTimeout(timer); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const m = String(data?.error?.message || '');
+      // Fallback/Format nicht unterstützt (z. B. anderes Modell): ohne erneut versuchen
+      if (res.status === 400 && useFallback && /fallback|beta/i.test(m)) { useFallback = false; continue; }
+      if (res.status === 400 && useFormat && /format|schema|citation|structured|output_config/i.test(m)) { useFormat = false; continue; }
+      throw apiFehler(res.status, data);
+    }
+    if (data.stop_reason === 'refusal') throw new UiError('Die KI konnte diese Fotos nicht auswerten. Bitte andere Fotos versuchen.');
+    if (data.stop_reason === 'pause_turn' && pauses++ < 4) { messages.push({ role: 'assistant', content: data.content }); continue; }
+    if (data.stop_reason === 'max_tokens') throw new UiError('Die Antwort der KI war zu lang. Bitte weniger Fotos nehmen.');
+    // Nur Text nach dem letzten Suchergebnis = finale JSON-Antwort
+    const blocks = data.content || [];
+    let start = 0;
+    blocks.forEach((b, i) => { if (/_tool_result$/.test(b.type)) start = i + 1; });
+    return blocks.slice(start).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  }
+  throw new UiError('Die KI-Anfrage konnte nicht abgeschlossen werden. Bitte erneut versuchen.');
+}
+/** JSON auch dann finden, wenn Text drumherum steht (ohne structured output). */
+function extractJson(text) {
+  const s = String(text || '').trim();
+  try { return JSON.parse(s); } catch { /* weiter */ }
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch { /* weiter */ } }
+  throw new UiError('Die KI-Antwort war nicht lesbar. Bitte erneut versuchen.');
+}
+
+// ---------- Berechnung ----------
+function berechne(r) {
+  const s = saetze();
+  const pos = (Array.isArray(r.positionen) ? r.positionen : []).map((p) => {
+    const teile = num(p.teile_eur), arbeit = num(p.arbeit_std) * s.mech, lack = num(p.lack_std) * s.lack + num(p.lackmaterial_eur);
+    return { ...p, teile, arbeit, lack, summe: teile + arbeit + lack };
+  });
+  const netto = pos.reduce((a, p) => a + p.summe, 0);
+  const sicher = SPANNE[r.sicherheit] ? r.sicherheit : 'mittel';
+  const [lo, hi] = SPANNE[sicher];
+  return { r, pos, netto, sicher, s, bruttoMin: netto * lo * (1 + MWST), bruttoMax: netto * hi * (1 + MWST) };
+}
+
+function render(e) {
+  const { r, pos, netto, sicher, s } = e;
+  $('rRange').textContent = netto > 0 ? `${eur(e.bruttoMin)} – ${eur(e.bruttoMax)}` : 'kein Schaden erkannt';
+  $('rNetto').textContent = netto > 0 ? `Punktschätzung: ${eur(netto)} netto / ${eur(netto * (1 + MWST))} brutto` : '';
+  $('rSicher').textContent = sicher; $('rSicher').className = `badge ${sicher}`;
+  $('rFahrzeug').textContent = r.fahrzeug || '';
+  $('rSumm').textContent = r.zusammenfassung || '';
+  $('rTotal').textContent = r.totalschaden_hinweis || ''; $('rTotal').classList.toggle('hidden', !r.totalschaden_hinweis);
+  $('rPos').innerHTML = pos.map((p) => `<tr class="pos"><td><b>${esc(p.bauteil)}</b> – ${esc(p.massnahme)}<small>${esc(p.schaden)}${p.bemerkung ? ' · ' + esc(p.bemerkung) : ''}</small><small>Teile ${eur(p.teile)} · Arbeit ${num(p.arbeit_std).toLocaleString("de-DE")} h · Lack ${num(p.lack_std).toLocaleString("de-DE")} h + ${eur(num(p.lackmaterial_eur))} Material</small></td><td class="num">${eur(p.summe)}</td></tr>`).join('')
+    + `<tr class="sum"><td>Summe netto</td><td class="num">${eur(netto)}</td></tr><tr class="sum"><td>+ 19 % MwSt.</td><td class="num">${eur(netto * MWST)}</td></tr><tr class="sum"><td>Summe brutto</td><td class="num">${eur(netto * (1 + MWST))}</td></tr>`;
+  $('rSaetze').textContent = `Gerechnet mit ${eur(s.mech)}/h Mechanik/Karosserie und ${eur(s.lack)}/h Lack (netto). Änderbar in den Einstellungen.`;
+  const list = (id, card, arr) => { const a = Array.isArray(arr) ? arr.filter(Boolean) : []; $(id).innerHTML = a.map((x) => `<li>${esc(x)}</li>`).join(''); $(card).classList.toggle('hidden', !a.length); };
+  list('rVerstecktList', 'rVersteckt', r.versteckte_schaeden);
+  list('rHinweiseList', 'rHinweise', r.hinweise);
+  $('input').classList.add('hidden'); $('result').classList.remove('hidden'); window.scrollTo(0, 0);
+}
+
+function berichtText(e) {
+  const { r, pos, netto } = e;
+  const z = [`KFZ-SCHADENSSCHÄTZUNG (KI, kein Gutachten) – ${new Date().toLocaleDateString('de-DE')}`, `Fahrzeug: ${r.fahrzeug}`, '', r.zusammenfassung, '', 'Positionen:'];
+  pos.forEach((p) => z.push(`- ${p.bauteil} (${p.massnahme}): ${p.schaden} – ${eur(p.summe)} netto`));
+  z.push('', `Summe netto: ${eur(netto)}`, `Summe brutto: ${eur(netto * (1 + MWST))}`, `Spanne brutto: ${eur(e.bruttoMin)} – ${eur(e.bruttoMax)} (Sicherheit: ${e.sicher})`);
+  if (r.totalschaden_hinweis) z.push('', r.totalschaden_hinweis);
+  if (r.versteckte_schaeden?.length) z.push('', 'Mögliche versteckte Schäden:', ...r.versteckte_schaeden.map((x) => '- ' + x));
+  if (r.hinweise?.length) z.push('', 'Hinweise:', ...r.hinweise.map((x) => '- ' + x));
+  return z.join('\n');
+}
+
+// ---------- Ablauf ----------
+$('btnRun').onclick = async () => {
+  if (!settings.apiKey) { showMsg('inputMsg', 'warn', 'Bitte zuerst in den Einstellungen den Anthropic-Schlüssel eintragen.'); openSettings(); return; }
+  const btn = $('btnRun');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Schaden wird geschätzt (1–3 Min.)';
+  showMsg('inputMsg', '', '');
+  const lack = $('fFarbe').value;
+  const angaben = [
+    `Fahrzeug: ${[$('fMarke').value, $('fModell').value].filter(Boolean).join(' ') || 'unbekannt (bitte aus Fotos erkennen)'}`,
+    `Baujahr: ${$('fJahr').value || 'unbekannt'}`, `Kilometerstand: ${$('fKm').value || 'unbekannt'}`,
+    `Lackart: ${lack}`, `Werkstatt: ${$('fWerkstatt').value === 'frei' ? 'freie Werkstatt' : 'Markenwerkstatt'}`,
+    `Beschreibung des Hergangs: ${$('fText').value.trim() || 'keine'}`,
+  ].join('\n');
+  const content = [
+    ...fotos.map((f) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: f.data } })),
+    { type: 'text', text: `${angaben}\n\nBitte schätze die Reparaturkosten.` },
+  ];
+  try {
+    letztesErgebnis = berechne(extractJson(await callClaude(content)));
+    render(letztesErgebnis);
+  } catch (e) {
+    showMsg('inputMsg', 'err', e instanceof UiError ? e.message : 'Unerwarteter Fehler: ' + (e?.message || e));
+  } finally {
+    btn.textContent = 'Schaden schätzen'; updateRunBtn();
+  }
+};
+$('btnCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(berichtText(letztesErgebnis)); $('btnCopy').textContent = 'Kopiert ✓'; }
+  catch { $('btnCopy').textContent = 'Kopieren nicht möglich'; }
+  setTimeout(() => { $('btnCopy').textContent = 'Bericht kopieren'; }, 2000);
+};
+$('btnNew').onclick = () => {
+  fotos.forEach((f) => URL.revokeObjectURL(f.url)); fotos = []; renderThumbs(); updateRunBtn();
+  $('result').classList.add('hidden'); $('input').classList.remove('hidden'); window.scrollTo(0, 0);
+};
+
+loadSettings();
+if (!settings.apiKey) openSettings();
+</script>
+</body>
+</html>
